@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         Google Maps to Apple Maps
+// @name         Google Maps to Apple Maps Redirector
 // @namespace    anton-googlemaps-applemaps
 // @version      1.2.1
-// @updateURL    https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/google-maps-to-apple-maps.user.js
-// @downloadURL  https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/google-maps-to-apple-maps.user.js
+// @updateURL    https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/google-maps-to-apple-maps-redirector.user.js
+// @downloadURL  https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/google-maps-to-apple-maps-redirector.user.js
 // @description  Redirect Google Maps web pages to Apple Maps on iPhone/iPad
 // @author       Anton Chung Frantisak
 // @match        https://www.google.com/maps/*
