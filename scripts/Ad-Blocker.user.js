@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Ad Blocker
 // @namespace    local.userscripts
-// @version      0.7.3
+// @version      0.7.3.1
 // @updateURL    https://raw.githubusercontent.com/antonchungfrantisak/Userscripts/main/scripts/Ad-Blocker.user.js
 // @downloadURL  https://raw.githubusercontent.com/antonchungfrantisak/Userscripts/main/scripts/Ad-Blocker.user.js
 // @description  Blocks ads on most websites with rules from EasyList.

@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Quizlet Flashcard Exporter
 // @namespace    http://tampermonkey.net/
-// @version      2026-02-13
+// @version      2026-12-31
 // @updateURL    https://raw.githubusercontent.com/antonchungfrantisak/Userscripts/main/scripts/Quizlet-Flashcard-Exporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/antonchungfrantisak/Userscripts/main/scripts/Quizlet-Flashcard-Exporter.user.js
-// @description  Copies Quizlet flashcards to clipboard in TSV format (attempts to load ALL cards by scrolling)
+// @description  Copies Quizlet flashcards to clipboard in TSV format (loads all cards of the set first)
 // @author       ioc, modified by Anton Chung Frantisak on 2027-01-01
 // @license      AGPLv3
 // @match        https://quizlet.com/*
@@ -41,90 +41,76 @@
     return btn;
   }
 
-  // Try to locate the scrollable container that holds the cards list.
-  // Quizlet changes DOM often; we fall back to window scrolling if we can’t find a dedicated container.
-  function findScrollableContainer() {
-    // Common patterns: main content area / terms list container
-    const candidates = [
-      document.querySelector('main'),
-      document.querySelector('[role="main"]'),
-      document.querySelector('[class*="SetPageTerms"]'),
-      document.querySelector('[class*="TermsList"]'),
-      document.scrollingElement || document.documentElement,
-    ].filter(Boolean);
+  // One element per card, holding two sides: term, then definition.
+  // A side that shows only a picture has no TermText, so sides are read per card.
+  const findCards = () => Array.from(document.querySelectorAll(".SetPageTermsList-term"));
 
-    // Pick first candidate that actually scrolls
-    for (const el of candidates) {
-      const canScroll = el.scrollHeight > el.clientHeight + 10;
-      if (canScroll) return el;
-    }
-    // Fallback to the page scroller
-    return document.scrollingElement || document.documentElement;
-  }
+  const readSide = (side) =>
+    Array.from(side?.querySelectorAll(".TermText") ?? [], (text) => text.innerText.replace(/\s+/g, " ").trim()).join(" ");
 
-  // Scroll to load lazy-rendered terms. Stops when no new TermText nodes appear for a bit.
-  async function ensureAllCardsLoaded(statusCb) {
-    const container = findScrollableContainer();
-    let lastCount = 0;
-    let stableTicks = 0;
-
-    // Some pages lazy-load in chunks; this loop scrolls down repeatedly.
-    for (let i = 0; i < 80; i++) {
-      const count = document.querySelectorAll("span.TermText").length;
-
-      if (statusCb) statusCb(`Loading… (${count} text nodes)`);
-
-      if (count === lastCount) {
-        stableTicks += 1;
-      } else {
-        stableTicks = 0;
-        lastCount = count;
-      }
-
-      // If we’ve been stable for a few iterations, assume everything loaded.
-      if (stableTicks >= 5) break;
-
-      // Scroll down a “page”
-      if (container === document.body || container === document.documentElement || container === document.scrollingElement) {
-        window.scrollBy(0, Math.max(600, window.innerHeight * 0.9));
-      } else {
-        container.scrollTop += Math.max(600, container.clientHeight * 0.9);
-      }
-
-      await sleep(150);
-    }
-
-    // Nudge to bottom and back slightly (sometimes triggers last batch)
-    if (statusCb) statusCb("Finalizing…");
-    if (container === document.body || container === document.documentElement || container === document.scrollingElement) {
-      window.scrollTo(0, document.body.scrollHeight);
-      await sleep(150);
-      window.scrollBy(0, -200);
-    } else {
-      container.scrollTop = container.scrollHeight;
-      await sleep(150);
-      container.scrollTop = Math.max(0, container.scrollTop - 200);
-    }
-    await sleep(200);
-  }
-
-  // Extract cards robustly: Quizlet often renders term/definition as separate TermText spans.
-  // We keep your pairing logic, but run it AFTER scrolling and at click-time.
   function getCardsTSV() {
-    const nodes = Array.from(document.querySelectorAll("span.TermText"))
-      .map((n) => n.innerText.replace(/\s+/g, " ").trim())
-      .filter((t) => t.length > 0);
-
-    if (nodes.length < 2) return [];
-
-    const out = [];
-    for (let i = 0; i < nodes.length - 1; i += 2) {
-      out.push(`${nodes[i]}\t${nodes[i + 1]}`);
-    }
-    return out;
+    const lines = findCards().map((card) => {
+      const [term, definition] = card.querySelectorAll('[data-testid="set-page-term-card-side"]');
+      return `${readSide(term)}\t${readSide(definition)}`;
+    });
+    return lines.some((line) => line !== "\t") ? lines : [];
   }
 
-  async function copyText(btn, text) {
+  // The heading says "Terms in this set (228)".
+  function readCardTotal() {
+    const heading = document.querySelector('[id^="SetPageTermsHeader-termsListHeading"]');
+    const total = heading?.textContent.match(/\(([\d.,\s]+)\)/);
+    return total ? Number(total[1].replace(/\D/g, "")) : null;
+  }
+
+  // Quizlet shows 100 cards and the rest after its "See more" button.
+  // Stops when the whole set is there, when another set is opened, or when no new card
+  // has come for 15 seconds (4 if the page does not say how many there are).
+  async function loadAllCards(setStatus) {
+    const address = location.pathname;
+    const total = readCardTotal();
+    const longestWait = total ? 15000 : 4000;
+    let cardCount = 0;
+    let lastNewCardAt = Date.now();
+
+    while (location.pathname === address && Date.now() - lastNewCardAt < longestWait) {
+      const cards = findCards();
+      setStatus(`Loading… (${cards.length})`);
+      if (cards.length === total) return;
+
+      if (cards.length > cardCount) {
+        cardCount = cards.length;
+        lastNewCardAt = Date.now();
+      }
+
+      const seeMoreButton = document.querySelector(
+        '[data-testid="terms-list"] > :last-child:not(.SetPageTermsList-term) button:has([data-testid="icon-caret-down"])'
+      );
+      if (seeMoreButton) seeMoreButton.click();
+      else cards.at(-1)?.scrollIntoView();
+
+      await sleep(150);
+    }
+  }
+
+  // Safari only accepts a clipboard write that starts during the click. So the write
+  // starts at once and gets its text, as a promise, when the cards are loaded.
+  async function copyTextWhenLoaded(tsvPromise) {
+    try {
+      const textBlob = tsvPromise.then((tsv) => {
+        if (!tsv) throw new Error("No cards found");
+        return new Blob([tsv], { type: "text/plain" });
+      });
+      // A browser that refuses the write never looks at this promise.
+      textBlob.catch(() => {});
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": textBlob })]);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function copyText(text) {
     // clipboard API can fail depending on permissions; provide fallback
     try {
       await navigator.clipboard.writeText(text);
@@ -153,31 +139,53 @@
     const btn = addButton();
     if (!btn) return;
 
+    const buttonLabel = btn.textContent;
+    const setStatus = (s) => (btn.textContent = s);
+
+    // Set whose cards are loaded but were refused by the browser; the next click copies them at once.
+    let refusedAddress = null;
+
     btn.addEventListener("click", async () => {
-      const old = btn.textContent;
+      btn.disabled = true;
+      const address = location.pathname;
 
-      const setStatus = (s) => (btn.textContent = s);
+      if (refusedAddress !== address) {
+        refusedAddress = null;
+        const loading = loadAllCards(setStatus).then(() => (location.pathname === address ? getCardsTSV() : []));
+        const copying = copyTextWhenLoaded(loading.then((cards) => cards.join("\n")));
+        const cards = await loading;
 
-      setStatus("Preparing…");
-      await ensureAllCardsLoaded(setStatus);
-
-      const cards = getCardsTSV();
-      if (!cards.length) {
-        setStatus("No cards found");
-        await sleep(800);
-        btn.textContent = old;
-        return;
+        if (location.pathname !== address) {
+          setStatus("Other set opened, nothing copied");
+        } else if (!cards.length) {
+          setStatus("No cards found");
+        } else if (await copying) {
+          setStatus(describeCopied(cards));
+        } else {
+          refusedAddress = address;
+          setStatus("Click again to copy");
+          btn.disabled = false;
+          return;
+        }
+      } else {
+        const cards = getCardsTSV();
+        if (cards.length && (await copyText(cards.join("\n")))) {
+          setStatus(describeCopied(cards));
+          refusedAddress = null;
+        } else {
+          setStatus("Copy failed");
+        }
       }
 
-      // IMPORTANT: join with newline, not double blank lines (TSV usually wants one record per line)
-      const tsv = cards.join("\n");
-
-      const ok = await copyText(btn, tsv);
-      setStatus(ok ? `Copied (${cards.length})` : "Copy failed");
-
-      await sleep(900);
-      btn.textContent = old;
+      await sleep(2000);
+      setStatus(buttonLabel);
+      btn.disabled = false;
     });
+  }
+
+  function describeCopied(cards) {
+    const total = readCardTotal();
+    return cards.length < total ? `Copied (${cards.length} of ${total})` : `Copied (${cards.length})`;
   }
 
   // Quizlet is SPA-like; DOM may not be ready on initial run.
