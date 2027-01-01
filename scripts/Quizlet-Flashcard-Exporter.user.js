@@ -2,8 +2,8 @@
 // @name         Quizlet Flashcard Exporter
 // @namespace    http://tampermonkey.net/
 // @version      2026-02-13
-// @updateURL    https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/quizlet-flashcard-exporter.user.js
-// @downloadURL  https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/quizlet-flashcard-exporter.user.js
+// @updateURL    https://raw.githubusercontent.com/antonchungfrantisak/Userscripts/main/scripts/Quizlet-Flashcard-Exporter.user.js
+// @downloadURL  https://raw.githubusercontent.com/antonchungfrantisak/Userscripts/main/scripts/Quizlet-Flashcard-Exporter.user.js
 // @description  Copies Quizlet flashcards to clipboard in TSV format (attempts to load ALL cards by scrolling)
 // @author       ioc, modified by Anton Chung Frantisak on 2027-01-01
 // @license      AGPLv3
