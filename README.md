@@ -34,7 +34,7 @@ LinkedIn Feed Cleaner still depends on Hogwai, its original author. Each time it
 
 | Script | Browser | What It Does | Install |
 |---|---|---|---|
-| [Google Maps to Apple Maps Redirector](scripts/google-maps-to-apple-maps-redirector.user.js) | Safari on iPhone and iPad | Opens Google Maps pages in Apple Maps | [**Install**](https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/google-maps-to-apple-maps-redirector.user.js) |
+| [Google Maps to Apple Maps Redirector](scripts/google-maps-to-apple-maps-redirector.user.js) | Safari on iPhone, iPad and Mac | Opens Google Maps pages in Apple Maps | [**Install**](https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/google-maps-to-apple-maps-redirector.user.js) |
 | [Quizlet Flashcard Exporter](scripts/quizlet-flashcard-exporter.user.js) | All | Copies the flashcards of a Quizlet set as a table for a spreadsheet or the flashcard app Anki | [**Install**](https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/quizlet-flashcard-exporter.user.js) |
 | [Website Blocker](scripts/website-blocker.user.js) | All | Blocks distracting websites, by default Instagram, LinkedIn and mobile YouTube. The list can be changed in the Tampermonkey menu | [**Install**](https://raw.githubusercontent.com/antonchungfrantisak/userscripts/main/scripts/website-blocker.user.js) |
 
